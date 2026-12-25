@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile and app preferences stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document owner." },
+        "displayName": { "type": "string", "description": "Student display name (1..80 chars)." },
+        "bio": { "type": "string", "description": "Short subtitle/motto (0..120 chars)." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL (0..500 chars)." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether study reminders are enabled." },
+        "darkModeEnabled": { "type": "boolean", "description": "Whether dark mode theme is enabled." },
+        "languageCode": { "type": "string", "enum": ["ar", "en"], "description": "UI language preference." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "notificationsEnabled", "darkModeEnabled", "languageCode", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "StudyTask",
+      "description": "A homework assignment, exam, project, or reading task belonging to a student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document owner." },
+        "title": { "type": "string", "description": "Task title (1..120 chars)." },
+        "subject": { "type": "string", "description": "School subject name (1..60 chars)." },
+        "taskType": { "type": "string", "enum": ["HOMEWORK", "EXAM", "PROJECT", "READING"], "description": "Category of the task." },
+        "notes": { "type": "string", "description": "Optional additional notes (0..500 chars)." },
+        "dueDateMillis": { "type": "integer", "description": "Due date and time as Unix epoch milliseconds." },
+        "dueTimeText": { "type": "string", "description": "Formatted time label such as 8:00 م (1..20 chars)." },
+        "reminderEnabled": { "type": "boolean", "description": "Whether a local reminder notification should fire." },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"], "description": "Task priority level." },
+        "status": { "type": "string", "enum": ["IN_PROGRESS", "COMPLETED"], "description": "Task completion status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "subject", "taskType", "dueDateMillis", "dueTimeText", "reminderEnabled", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "ScheduleEntry": {
+      "title": "ScheduleEntry",
+      "description": "A class or study block in the student's weekly schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching the document owner." },
+        "subject": { "type": "string", "description": "Subject title (1..60 chars)." },
+        "dayOfWeek": { "type": "integer", "description": "Day index 0 (Sunday) through 6 (Saturday)." },
+        "startTimeMinutes": { "type": "integer", "description": "Start time in minutes since midnight (0..1439)." },
+        "endTimeMinutes": { "type": "integer", "description": "End time in minutes since midnight (> startTimeMinutes, <= 1440)." },
+        "roomOrNote": { "type": "string", "description": "Optional classroom or note (0..80 chars)." },
+        "colorIndex": { "type": "integer", "description": "Palette color index (0..5)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "subject", "dayOfWeek", "startTimeMinutes", "endTimeMinutes", "colorIndex", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated student profile and app preferences."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/StudyTask" },
+      "description": "Student homework assignments, exams, projects, and reading tasks."
+    },
+    "/users/{userId}/schedule/{entryId}": {
+      "schema": { "$ref": "#/entities/ScheduleEntry" },
+      "description": "Student weekly study schedule entries."
+    }
+  }
+}

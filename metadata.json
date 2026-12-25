@@ -1,0 +1,6 @@
+{
+  "name": "منظّم دراسي",
+  "description": "تطبيق لتنظيم الواجبات والاختبارات والجدول الدراسي الأسبوعي مع تنبيهات بالمواعيد القادمة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 120)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.notificationsEnabled is bool &&
+        data.darkModeEnabled is bool &&
+        data.languageCode in ['ar', 'en'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+        data.taskType in ['HOMEWORK', 'EXAM', 'PROJECT', 'READING'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.dueDateMillis is int && data.dueDateMillis >= 0 &&
+        data.dueTimeText is string && data.dueTimeText.size() >= 1 && data.dueTimeText.size() <= 20 &&
+        data.reminderEnabled is bool &&
+        data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+        data.status in ['IN_PROGRESS', 'COMPLETED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScheduleEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60 &&
+        data.dayOfWeek is int && data.dayOfWeek >= 0 && data.dayOfWeek <= 6 &&
+        data.startTimeMinutes is int && data.startTimeMinutes >= 0 && data.startTimeMinutes <= 1439 &&
+        data.endTimeMinutes is int && data.endTimeMinutes > data.startTimeMinutes && data.endTimeMinutes <= 1440 &&
+        (!('roomOrNote' in data) || (data.roomOrNote is string && data.roomOrNote.size() <= 80)) &&
+        data.colorIndex is int && data.colorIndex >= 0 && data.colorIndex <= 5 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'notificationsEnabled', 'darkModeEnabled', 'languageCode', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'bio', 'photoUrl', 'notificationsEnabled', 'darkModeEnabled', 'languageCode', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'bio', 'photoUrl', 'notificationsEnabled', 'darkModeEnabled', 'languageCode', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'title', 'subject', 'taskType', 'dueDateMillis', 'dueTimeText', 'reminderEnabled', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'subject', 'taskType', 'notes', 'dueDateMillis', 'dueTimeText', 'reminderEnabled', 'priority', 'status', 'createdAt', 'updatedAt']) &&
+          isValidTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(taskId) &&
+          isValidTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'taskType', 'notes', 'dueDateMillis', 'dueTimeText', 'reminderEnabled', 'priority', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /schedule/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(entryId) &&
+          incoming().keys().hasAll(['userId', 'subject', 'dayOfWeek', 'startTimeMinutes', 'endTimeMinutes', 'colorIndex', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'subject', 'dayOfWeek', 'startTimeMinutes', 'endTimeMinutes', 'roomOrNote', 'colorIndex', 'createdAt', 'updatedAt']) &&
+          isValidScheduleEntry(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(entryId) &&
+          isValidScheduleEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'dayOfWeek', 'startTimeMinutes', 'endTimeMinutes', 'roomOrNote', 'colorIndex', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}
